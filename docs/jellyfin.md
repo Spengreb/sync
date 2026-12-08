@@ -27,9 +27,16 @@ Requirements:
   transcoding. Sync does not reject downloads based on their container or codecs.
 - The channel's existing permission to add raw video files.
 
-This handles authenticated file downloads. Jellyfin web-page URLs, transcoding
-sessions, library browsing, login and automatic subtitle extraction are not
-included. Playback controls and synchronization use the existing room behavior.
+Embedded and sidecar text subtitles appear in the player's subtitle menu.
+Jellyfin serves them as WebVTT, so the subtitle responses must allow
+cross-origin requests from Sync when the servers have different origins.
+Embedded tracks depend on Jellyfin being able to extract them. Image-based
+tracks such as PGS and VobSub require burn-in or a compatible renderer and
+are unavailable in this player. Re-add Jellyfin entries saved before subtitle
+support to refresh their track list.
+
+Viewers can pause their player locally and resume at the room's current
+position. The room leader's controls still set room playback.
 If a viewer cannot load or decode the file, they see a local playback warning
 and automatically try again on the next playlist item. Other viewers continue.
 

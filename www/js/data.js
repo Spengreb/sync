@@ -172,7 +172,6 @@ var USEROPTS = {
     ignore_channelcss    : getOrDefault("ignore_channelcss", false),
     ignore_channeljs     : getOrDefault("ignore_channeljs", false),
     // Playback tab
-    synch                : getOrDefault("synch", true),
     sync_accuracy        : getOrDefault("sync_accuracy", 2),
     hidevid              : getOrDefault("hidevid", false),
     default_quality      : getOrDefault("default_quality", "auto"),

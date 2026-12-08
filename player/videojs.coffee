@@ -86,7 +86,7 @@ window.VideoJSPlayer = class VideoJSPlayer extends Player
                 width: '100%'
                 height: '100%'
 
-            if @mediaType == 'cm' and hasAnyTextTracks(data)
+            if @mediaType == 'cm' and hasAnyTextTracks(data) and not @isJellyfin
                 attrs.crossorigin = 'anonymous'
 
             video = $('<video/>')
@@ -127,6 +127,7 @@ window.VideoJSPlayer = class VideoJSPlayer extends Player
                         src: track.url
                         kind: 'subtitles'
                         type: track.type
+                        srclang: track.language
                         label: label
 
                     if track.default? and track.default
@@ -148,6 +149,8 @@ window.VideoJSPlayer = class VideoJSPlayer extends Player
                     # https://github.com/Dash-Industry-Forum/dash.js/issues/2184
                     autoplay: @sources[0].type != 'application/dash+xml',
                     controls: true,
+                    # Fetch Jellyfin's VTT separately from the original video.
+                    html5: if @isJellyfin and hasAnyTextTracks(data) then { nativeTextTracks: false }
                     plugins: pluginData
 
             )
@@ -189,14 +192,30 @@ window.VideoJSPlayer = class VideoJSPlayer extends Player
                 )
 
                 @player.on('pause', =>
+                    return unless loadToken is @loadToken
+                    if @isJellyfin and not @paused and not @player.ended() and
+                            not CLIENT.leader and not @playbackFailed
+                        @locallyPaused = true
                     @paused = true
-                    if loadToken is @loadToken and CLIENT.leader and not @playbackFailed
+                    if CLIENT.leader and not @playbackFailed
                         sendVideoUpdate()
                 )
 
                 @player.on('play', =>
+                    return unless loadToken is @loadToken
                     @paused = false
-                    if loadToken is @loadToken and CLIENT.leader and not @playbackFailed
+                    if @locallyPaused
+                        @locallyPaused = false
+                        if not CLIENT.leader and not @playbackFailed
+                            update = @latestUpdate
+                            time = update.currentTime
+                            if time >= 0
+                                unless update.paused
+                                    time += (Date.now() - @latestUpdateAt) / 1000
+                                @seekTo(Math.min(time, @mediaLength))
+                            if update.paused or time < 0
+                                @pause()
+                    if CLIENT.leader and not @playbackFailed
                         sendVideoUpdate()
                 )
 
@@ -232,10 +251,13 @@ window.VideoJSPlayer = class VideoJSPlayer extends Player
         @destroy()
         @loadToken = {}
         @setMediaProperties(data)
+        @isJellyfin = @mediaType is 'cm' and /\/Items\/[a-f0-9-]+\/Download\/?$/i.test(@mediaId.split(/[?#]/, 1)[0])
+        @locallyPaused = false
         @playlistUid = PL_CURRENT
         @playbackId = data.playbackId
         @playbackFailed = false
         @latestUpdate = data
+        @latestUpdateAt = Date.now()
         @loadPlayer(data)
 
     reportPlaybackFailure: ->

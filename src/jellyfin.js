@@ -80,6 +80,32 @@ function getMetadata(url, token) {
     });
 }
 
+function getTextTracks(download, item, source) {
+    const streams = source && Array.isArray(source.MediaStreams)
+        ? source.MediaStreams : item.MediaStreams;
+    if (!Array.isArray(streams)) return [];
+
+    const sourceId = (source && source.Id) || item.Id;
+    if (!/^[a-z0-9_-]+$/i.test(sourceId)) return [];
+
+    const tracks = [];
+    for (const stream of streams) {
+        if (!stream || stream.Type !== 'Subtitle' || stream.IsTextSubtitleStream !== true ||
+                !Number.isInteger(stream.Index) || stream.Index < 0) continue;
+
+        const subtitleURL = new URL(download.url.origin);
+        subtitleURL.pathname = `${download.basePath}/Videos/${item.Id}/${sourceId}/Subtitles/${stream.Index}/Stream.vtt`;
+        subtitleURL.searchParams.set('api_key', download.token);
+        tracks.push({
+            url: subtitleURL.href,
+            contentType: 'text/vtt',
+            name: stream.DisplayTitle || stream.Title || stream.Language || `Subtitle ${tracks.length + 1}`,
+            language: stream.Language
+        });
+    }
+    return tracks;
+}
+
 export async function lookup(value) {
     const download = parseDownloadURL(value);
     if (!download) throw new Error('Invalid Jellyfin download URL.');
@@ -132,9 +158,12 @@ export async function lookup(value) {
 
     // The same payload as a custom-media manifest, without hosting a JSON file.
     // Preserve the original URL (including its token) for browser playback.
-    return new Media(value, item.Name, seconds, 'cm', {
+    const meta = {
         direct: {
             auto: [{ link: value, contentType }]
         }
-    });
+    };
+    const textTracks = getTextTracks(download, item, source);
+    if (textTracks.length) meta.textTracks = textTracks;
+    return new Media(value, item.Name, seconds, 'cm', meta);
 }
