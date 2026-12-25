@@ -87,6 +87,29 @@ describe('Jellyfin download links', () => {
         sinon.assert.notCalled(manifest);
     });
 
+    it('packs embedded and sidecar text tracks from the original media source', async () => {
+        const sourceId = 'b'.repeat(32);
+        item.Path = '/library/episode.mp4';
+        item.MediaSources = [
+            { Id: itemId, Path: '/library/alternate.mkv', MediaStreams: [
+                { Type: 'Subtitle', IsTextSubtitleStream: true, Index: 20 }
+            ] },
+            { Id: sourceId, Path: item.Path, MediaStreams: [
+                { Type: 'Subtitle', IsTextSubtitleStream: true, Index: 2, DisplayTitle: 'English (SDH)', Language: 'eng' },
+                { Type: 'Subtitle', IsTextSubtitleStream: true, Index: 4, IsExternal: true, Language: 'spa' },
+                { Type: 'Subtitle', IsTextSubtitleStream: false, Index: 5, Codec: 'pgssub' },
+                { Type: 'Audio', Index: 1 }
+            ] }
+        ];
+
+        const media = await lookup(downloadURL);
+        const base = `https://media.example.com/jellyfin/Videos/${itemId}/${sourceId}/Subtitles`;
+        assert.deepStrictEqual(media.pack().meta.textTracks, [
+            { url: `${base}/2/Stream.vtt?api_key=test-token`, contentType: 'text/vtt', name: 'English (SDH)', language: 'eng' },
+            { url: `${base}/4/Stream.vtt?api_key=test-token`, contentType: 'text/vtt', name: 'spa', language: 'spa' }
+        ]);
+    });
+
     it('keeps ordinary raw-file and JSON-manifest lookups unchanged', async () => {
         const probe = sandbox.stub(ffmpeg, 'query').callsFake((_id, cb) => cb(null, {
             title: 'Raw file', duration: 10, codec: 'mov/h264'

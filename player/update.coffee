@@ -42,7 +42,9 @@ window.loadMediaPlayer = (data) ->
 window.handleMediaUpdate = (data) ->
     PLAYER = window.PLAYER
     return unless PLAYER
-    PLAYER.latestUpdate = data
+    unless data is PLAYER.latestUpdate
+        PLAYER.latestUpdate = data
+        PLAYER.latestUpdateAt = Date.now()
 
     # Negative currentTime indicates a lead-in for clients to load the video,
     # but not play it yet (helps with initial buffering)
@@ -78,13 +80,19 @@ window.handleMediaUpdate = (data) ->
     else if PLAYER instanceof YouTubePlayer
         PLAYER.pauseSeekRaceCondition = false
 
-    if CLIENT.leader or not USEROPTS.synch
+    if CLIENT.leader
         return
+
+    return if PLAYER.locallyPaused
 
     if data.paused and not PLAYER.paused
         PLAYER.seekTo(data.currentTime)
         PLAYER.pause()
     else if PLAYER.paused and not data.paused
+        if PLAYER.isJellyfin and PLAYER.player?.readyState() > 0
+            PLAYER.seekTo(data.currentTime)
+            PLAYER.play()
+            return
         PLAYER.play()
 
     PLAYER.getTime((seconds) ->

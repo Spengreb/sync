@@ -67,7 +67,6 @@ mixin us-playback
   #us-playback.tab-pane
     h4 Playback Preferences
     form.form-horizontal(action="javascript:void(0)")
-      +rcheckbox("us-synch", "Synchronize video playback")
       +textbox("us-synch-accuracy", "Synch threshold (seconds)", "2")
       +rcheckbox("us-hidevideo", "Remove the video player")
       +rcheckbox("us-playlistbuttons", "Hide playlist buttons by default")
